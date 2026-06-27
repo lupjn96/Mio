@@ -9,6 +9,7 @@ import connectionsRouter from "./connections";
 import playlistRouter from "./playlist";
 import m3uRouter from "./m3u";
 import backupRouter from "./backup";
+import importRouter from "./import";
 import type { Request, Response, NextFunction } from "express";
 
 const router: IRouter = Router();
@@ -35,5 +36,6 @@ router.use(connectionsRouter);
 router.use(playlistRouter);
 router.use(m3uRouter);
 router.use(backupRouter);
+router.use(importRouter);
 
 export default router;

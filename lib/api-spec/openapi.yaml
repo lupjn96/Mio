@@ -481,6 +481,29 @@ paths:
               schema:
                 $ref: "#/components/schemas/RestoreResult"
 
+  /import-m3u:
+    post:
+      operationId: importM3u
+      tags: [channels]
+      summary: Import channels from a remote M3U/M3U8 URL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportM3uInput"
+      responses:
+        "200":
+          description: Import result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportM3uResult"
+        "400":
+          description: Invalid URL or M3U
+        "500":
+          description: Server error
+
 components:
   schemas:
     HealthStatus:
@@ -784,3 +807,23 @@ components:
           type: boolean
         message:
           type: string
+
+    ImportM3uInput:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+        replace:
+          type: boolean
+
+    ImportM3uResult:
+      type: object
+      required: [success, imported, total]
+      properties:
+        success:
+          type: boolean
+        imported:
+          type: integer
+        total:
+          type: integer

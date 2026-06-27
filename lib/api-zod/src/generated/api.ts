@@ -442,3 +442,18 @@ export const RestoreBackupResponse = zod.object({
 })
 
 
+/**
+ * @summary Import channels from a remote M3U/M3U8 URL
+ */
+export const ImportM3uBody = zod.object({
+  "url": zod.string(),
+  "replace": zod.boolean().optional()
+})
+
+export const ImportM3uResponse = zod.object({
+  "success": zod.boolean(),
+  "imported": zod.number(),
+  "total": zod.number()
+})
+
+

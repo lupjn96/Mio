@@ -21,6 +21,8 @@ export * from './expiryInput';
 export * from './getChannelsParams';
 export * from './getVodParams';
 export * from './healthStatus';
+export * from './importM3uInput';
+export * from './importM3uResult';
 export * from './listInput';
 export * from './listsSummary';
 export * from './listUpdate';

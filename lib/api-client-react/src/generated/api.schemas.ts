@@ -238,6 +238,17 @@ export interface RestoreResult {
   message: string;
 }
 
+export interface ImportM3uInput {
+  url: string;
+  replace?: boolean;
+}
+
+export interface ImportM3uResult {
+  success: boolean;
+  imported: number;
+  total: number;
+}
+
 export type GetChannelsParams = {
 search?: string;
 group?: string;

@@ -30,6 +30,8 @@ import type {
   GetChannelsParams,
   GetVodParams,
   HealthStatus,
+  ImportM3uInput,
+  ImportM3uResult,
   ListInput,
   ListUpdate,
   ListsSummary,
@@ -1916,5 +1918,75 @@ export const useRestoreBackup = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getRestoreBackupMutationOptions(options));
+    }
+
+export const getImportM3uUrl = () => {
+
+
+
+
+  return `/api/import-m3u`
+}
+
+/**
+ * @summary Import channels from a remote M3U/M3U8 URL
+ */
+export const importM3u = async (importM3uInput: ImportM3uInput, options?: RequestInit): Promise<ImportM3uResult> => {
+
+  return customFetch<ImportM3uResult>(getImportM3uUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(importM3uInput)
+  }
+);}
+
+
+
+
+export const getImportM3uMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importM3u>>, TError,{data: BodyType<ImportM3uInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importM3u>>, TError,{data: BodyType<ImportM3uInput>}, TContext> => {
+
+const mutationKey = ['importM3u'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importM3u>>, {data: BodyType<ImportM3uInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  importM3u(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportM3uMutationResult = NonNullable<Awaited<ReturnType<typeof importM3u>>>
+    export type ImportM3uMutationBody = BodyType<ImportM3uInput>
+    export type ImportM3uMutationError = ErrorType<void>
+
+    /**
+ * @summary Import channels from a remote M3U/M3U8 URL
+ */
+export const useImportM3u = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importM3u>>, TError,{data: BodyType<ImportM3uInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof importM3u>>,
+        TError,
+        {data: BodyType<ImportM3uInput>},
+        TContext
+      > => {
+      return useMutation(getImportM3uMutationOptions(options));
     }
 
