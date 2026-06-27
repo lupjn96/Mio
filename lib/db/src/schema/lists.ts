@@ -7,6 +7,7 @@ export const listsTable = pgTable("lists", {
   name: text("name").notNull(),
   enabled: boolean("enabled").notNull().default(true),
   expiresAt: timestamp("expires_at"),
+  maxConnections: integer("max_connections"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

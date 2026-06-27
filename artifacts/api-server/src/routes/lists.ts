@@ -3,12 +3,28 @@ import type { Request, Response } from "express";
 import { db } from "@workspace/db";
 import { listsTable, listChannelsTable, channelsTable } from "@workspace/db";
 import { eq, inArray, and, sql } from "drizzle-orm";
+import { getActiveCountAll } from "../lib/connectionTracker";
 
 const router = Router();
 
 function listM3uUrl(req: Request, id: number): string {
-  const host = `${req.protocol}://${req.get("host")}`;
-  return `${host}/api/m/${id}.m3u8`;
+  const host = req.get("x-forwarded-host") ?? req.get("host") ?? "localhost";
+  const proto = req.get("x-forwarded-proto") ?? req.protocol ?? "http";
+  return `${proto}://${host}/api/m/${id}.m3u8`;
+}
+
+function listToResponse(list: typeof listsTable.$inferSelect, channelCount: number, req: Request, activeConnections?: number) {
+  return {
+    id: list.id,
+    name: list.name,
+    enabled: list.enabled,
+    expiresAt: list.expiresAt?.toISOString() ?? null,
+    maxConnections: list.maxConnections ?? null,
+    activeConnections: activeConnections ?? 0,
+    createdAt: list.createdAt.toISOString(),
+    channelCount,
+    m3uUrl: listM3uUrl(req, list.id),
+  };
 }
 
 router.get("/lists/summary", async (req: Request, res: Response) => {
@@ -17,12 +33,7 @@ router.get("/lists/summary", async (req: Request, res: Response) => {
     const active = lists.filter((l) => l.enabled).length;
     const disabled = lists.filter((l) => !l.enabled).length;
     const channelRows = await db.select().from(listChannelsTable);
-    res.json({
-      total: lists.length,
-      active,
-      disabled,
-      totalChannels: channelRows.length,
-    });
+    res.json({ total: lists.length, active, disabled, totalChannels: channelRows.length });
   } catch {
     res.status(500).json({ error: "Errore interno" });
   }
@@ -36,16 +47,11 @@ router.get("/lists", async (req: Request, res: Response) => {
       .from(listChannelsTable)
       .groupBy(listChannelsTable.listId);
     const countMap = Object.fromEntries(channelCounts.map((r) => [r.listId, r.count]));
+    const activeCounts = getActiveCountAll();
     res.json(
-      lists.map((l) => ({
-        id: l.id,
-        name: l.name,
-        enabled: l.enabled,
-        expiresAt: l.expiresAt?.toISOString() ?? null,
-        createdAt: l.createdAt.toISOString(),
-        channelCount: countMap[l.id] ?? 0,
-        m3uUrl: listM3uUrl(req, l.id),
-      }))
+      lists.map((l) =>
+        listToResponse(l, countMap[l.id] ?? 0, req, activeCounts.get(l.id) ?? 0)
+      )
     );
   } catch {
     res.status(500).json({ error: "Errore interno" });
@@ -54,18 +60,13 @@ router.get("/lists", async (req: Request, res: Response) => {
 
 router.post("/lists", async (req: Request, res: Response) => {
   try {
-    const { name } = req.body;
+    const { name, maxConnections } = req.body;
     if (!name) return res.status(400).json({ error: "Nome obbligatorio" });
-    const [list] = await db.insert(listsTable).values({ name }).returning();
-    res.status(201).json({
-      id: list.id,
-      name: list.name,
-      enabled: list.enabled,
-      expiresAt: list.expiresAt?.toISOString() ?? null,
-      createdAt: list.createdAt.toISOString(),
-      channelCount: 0,
-      m3uUrl: listM3uUrl(req, list.id),
-    });
+    const [list] = await db.insert(listsTable).values({
+      name,
+      maxConnections: maxConnections ?? null,
+    }).returning();
+    res.status(201).json(listToResponse(list, 0, req));
   } catch {
     res.status(500).json({ error: "Errore interno" });
   }
@@ -84,10 +85,9 @@ router.get("/lists/:id", async (req: Request, res: Response) => {
       .orderBy(listChannelsTable.order);
 
     const channelIds = listChannels.map((r) => r.channelId);
-    const channels =
-      channelIds.length > 0
-        ? await db.select().from(channelsTable).where(inArray(channelsTable.id, channelIds))
-        : [];
+    const channels = channelIds.length > 0
+      ? await db.select().from(channelsTable).where(inArray(channelsTable.id, channelIds))
+      : [];
 
     const channelMap = Object.fromEntries(channels.map((c) => [c.id, c]));
     const orderedChannels = channelIds.map((cid) => channelMap[cid]).filter(Boolean);
@@ -97,14 +97,11 @@ router.get("/lists/:id", async (req: Request, res: Response) => {
       name: list.name,
       enabled: list.enabled,
       expiresAt: list.expiresAt?.toISOString() ?? null,
+      maxConnections: list.maxConnections ?? null,
       createdAt: list.createdAt.toISOString(),
       m3uUrl: listM3uUrl(req, list.id),
       channels: orderedChannels.map((c) => ({
-        id: c.id,
-        name: c.name,
-        url: c.url,
-        logo: c.logo ?? null,
-        group: c.group ?? null,
+        id: c.id, name: c.name, url: c.url, logo: c.logo ?? null, group: c.group ?? null,
       })),
     });
   } catch {
@@ -115,25 +112,19 @@ router.get("/lists/:id", async (req: Request, res: Response) => {
 router.put("/lists/:id", async (req: Request, res: Response) => {
   try {
     const id = parseInt(req.params.id);
-    const { name, enabled } = req.body;
-    const updates: Partial<{ name: string; enabled: boolean }> = {};
+    const { name, enabled, maxConnections } = req.body;
+    const updates: Partial<{ name: string; enabled: boolean; maxConnections: number | null }> = {};
     if (name !== undefined) updates.name = name;
     if (enabled !== undefined) updates.enabled = enabled;
+    if (maxConnections !== undefined) updates.maxConnections = maxConnections === 0 ? null : maxConnections;
     const [list] = await db.update(listsTable).set(updates).where(eq(listsTable.id, id)).returning();
     if (!list) return res.status(404).json({ error: "Lista non trovata" });
     const [countRow] = await db
       .select({ count: sql<number>`count(*)::int` })
       .from(listChannelsTable)
       .where(eq(listChannelsTable.listId, id));
-    res.json({
-      id: list.id,
-      name: list.name,
-      enabled: list.enabled,
-      expiresAt: list.expiresAt?.toISOString() ?? null,
-      createdAt: list.createdAt.toISOString(),
-      channelCount: countRow?.count ?? 0,
-      m3uUrl: listM3uUrl(req, list.id),
-    });
+    const activeCounts = getActiveCountAll();
+    res.json(listToResponse(list, countRow?.count ?? 0, req, activeCounts.get(id) ?? 0));
   } catch {
     res.status(500).json({ error: "Errore interno" });
   }
@@ -168,7 +159,6 @@ router.post("/lists/:id/channels", async (req: Request, res: Response) => {
         toAdd.map((cid, i) => ({ listId: id, channelId: cid, order: maxOrder + i }))
       );
     }
-    // return updated list detail
     const [list] = await db.select().from(listsTable).where(eq(listsTable.id, id));
     if (!list) return res.status(404).json({ error: "Lista non trovata" });
     const listChannels = await db
@@ -180,18 +170,13 @@ router.post("/lists/:id/channels", async (req: Request, res: Response) => {
     const channels = cids.length > 0 ? await db.select().from(channelsTable).where(inArray(channelsTable.id, cids)) : [];
     const channelMap = Object.fromEntries(channels.map((c) => [c.id, c]));
     res.json({
-      id: list.id,
-      name: list.name,
-      enabled: list.enabled,
+      id: list.id, name: list.name, enabled: list.enabled,
       expiresAt: list.expiresAt?.toISOString() ?? null,
+      maxConnections: list.maxConnections ?? null,
       createdAt: list.createdAt.toISOString(),
       m3uUrl: listM3uUrl(req, list.id),
       channels: cids.map((cid) => channelMap[cid]).filter(Boolean).map((c) => ({
-        id: c.id,
-        name: c.name,
-        url: c.url,
-        logo: c.logo ?? null,
-        group: c.group ?? null,
+        id: c.id, name: c.name, url: c.url, logo: c.logo ?? null, group: c.group ?? null,
       })),
     });
   } catch {
@@ -203,8 +188,7 @@ router.delete("/lists/:id/channels/:channelId", async (req: Request, res: Respon
   try {
     const id = parseInt(req.params.id);
     const channelId = parseInt(req.params.channelId);
-    await db
-      .delete(listChannelsTable)
+    await db.delete(listChannelsTable)
       .where(and(eq(listChannelsTable.listId, id), eq(listChannelsTable.channelId, channelId)));
     res.json({ success: true });
   } catch {
@@ -216,8 +200,7 @@ router.post("/lists/:id/expiry", async (req: Request, res: Response) => {
   try {
     const id = parseInt(req.params.id);
     const { expiresAt } = req.body;
-    const [list] = await db
-      .update(listsTable)
+    const [list] = await db.update(listsTable)
       .set({ expiresAt: expiresAt ? new Date(expiresAt) : null })
       .where(eq(listsTable.id, id))
       .returning();
@@ -226,15 +209,7 @@ router.post("/lists/:id/expiry", async (req: Request, res: Response) => {
       .select({ count: sql<number>`count(*)::int` })
       .from(listChannelsTable)
       .where(eq(listChannelsTable.listId, id));
-    res.json({
-      id: list.id,
-      name: list.name,
-      enabled: list.enabled,
-      expiresAt: list.expiresAt?.toISOString() ?? null,
-      createdAt: list.createdAt.toISOString(),
-      channelCount: countRow?.count ?? 0,
-      m3uUrl: listM3uUrl(req, list.id),
-    });
+    res.json(listToResponse(list, countRow?.count ?? 0, req));
   } catch {
     res.status(500).json({ error: "Errore interno" });
   }

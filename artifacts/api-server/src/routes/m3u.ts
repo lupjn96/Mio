@@ -5,10 +5,34 @@ import { channelsTable, listsTable, listChannelsTable } from "@workspace/db";
 import { eq, inArray } from "drizzle-orm";
 import { connectionsTable } from "@workspace/db";
 import { getSetting, isBlocked } from "./status";
+import { registerToken, getActiveCount } from "../lib/connectionTracker";
 
 const router = Router();
 
-function generateM3U(channels: { name: string; url: string; logo?: string | null; group?: string | null }[]): string {
+function getBaseUrl(req: Request): string {
+  const host = req.get("x-forwarded-host") ?? req.get("host") ?? "localhost";
+  const proto = req.get("x-forwarded-proto") ?? req.protocol ?? "http";
+  return `${proto}://${host}`;
+}
+
+function generateM3U(
+  channels: { id: number; name: string; logo?: string | null; group?: string | null }[],
+  baseUrl: string,
+  token: string
+): string {
+  const lines = ["#EXTM3U"];
+  for (const ch of channels) {
+    const tvgLogo = ch.logo ? ` tvg-logo="${ch.logo}"` : "";
+    const groupTitle = ch.group ? ` group-title="${ch.group}"` : "";
+    lines.push(`#EXTINF:-1${tvgLogo}${groupTitle},${ch.name}`);
+    lines.push(`${baseUrl}/api/proxy/hls/${ch.id}?t=${token}`);
+  }
+  return lines.join("\n");
+}
+
+function generateMainM3U(
+  channels: { name: string; url: string; logo?: string | null; group?: string | null }[]
+): string {
   const lines = ["#EXTM3U"];
   for (const ch of channels) {
     const tvgLogo = ch.logo ? ` tvg-logo="${ch.logo}"` : "";
@@ -27,10 +51,10 @@ router.get("/m/main.m3u8", async (req: Request, res: Response) => {
       return res.status(403).send("#EXTM3U\n# BLOCCATO");
     }
     const channels = await db.select().from(channelsTable);
-    const ip = (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() ?? req.socket.remoteAddress ?? "unknown";
-    await db.insert(connectionsTable).values({ ip, status: "connected", listName: "main" });
+    await db.insert(connectionsTable).values({ ip: null, status: "connected", listName: "main" });
     res.setHeader("Content-Type", "application/x-mpegURL");
-    res.send(generateM3U(channels));
+    res.setHeader("Cache-Control", "no-cache");
+    res.send(generateMainM3U(channels));
   } catch {
     res.status(500).send("# Errore");
   }
@@ -54,6 +78,14 @@ router.get("/m/:id.m3u8", async (req: Request, res: Response) => {
       return res.status(403).send("#EXTM3U\n# Scaduta");
     }
 
+    if (list.maxConnections && list.maxConnections > 0) {
+      const active = getActiveCount(id);
+      if (active >= list.maxConnections) {
+        await db.insert(connectionsTable).values({ ip: null, listId: id, listName: list.name, status: "blocked" });
+        return res.status(429).send(`#EXTM3U\n# Limite connessioni raggiunto (${list.maxConnections}/${list.maxConnections})`);
+      }
+    }
+
     const listChannels = await db
       .select({ channelId: listChannelsTable.channelId })
       .from(listChannelsTable)
@@ -65,11 +97,13 @@ router.get("/m/:id.m3u8", async (req: Request, res: Response) => {
       ? await db.select().from(channelsTable).where(inArray(channelsTable.id, channelIds))
       : [];
 
-    const ip = (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() ?? req.socket.remoteAddress ?? "unknown";
-    await db.insert(connectionsTable).values({ ip, listId: id, listName: list.name, status: "connected" });
+    const token = registerToken(id);
+    await db.insert(connectionsTable).values({ ip: null, listId: id, listName: list.name, status: "connected" });
 
+    const baseUrl = getBaseUrl(req);
     res.setHeader("Content-Type", "application/x-mpegURL");
-    res.send(generateM3U(channels));
+    res.setHeader("Cache-Control", "no-cache");
+    res.send(generateM3U(channels, baseUrl, token));
   } catch {
     res.status(500).send("# Errore");
   }
