@@ -1,22 +1,37 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: IPTV Manager API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication
+  - name: status
+    description: Stream status and controls
+  - name: lists
+    description: Playlist lists
+  - name: channels
+    description: IPTV channels
+  - name: vod
+    description: Video on demand
+  - name: connections
+    description: Streaming connections log
+  - name: playlist
+    description: Main playlist
+  - name: backup
+    description: Backup and restore
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +39,448 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Login with password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResult"
+        "401":
+          description: Unauthorized
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current auth status
+      responses:
+        "200":
+          description: Auth status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResult"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Logout
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResult"
+
+  /status:
+    get:
+      operationId: getStatus
+      tags: [status]
+      summary: Get stream status
+      responses:
+        "200":
+          description: Status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StreamStatus"
+
+  /toggle:
+    post:
+      operationId: toggleStreams
+      tags: [status]
+      summary: Toggle streams on/off globally
+      responses:
+        "200":
+          description: Updated status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StreamStatus"
+
+  /expiry:
+    post:
+      operationId: setExpiry
+      tags: [status]
+      summary: Set or remove stream expiry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExpiryInput"
+      responses:
+        "200":
+          description: Updated status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StreamStatus"
+
+  /playlist:
+    get:
+      operationId: getPlaylist
+      tags: [playlist]
+      summary: Get main playlist info
+      responses:
+        "200":
+          description: Playlist info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaylistInfo"
+
+  /lists:
+    get:
+      operationId: getLists
+      tags: [lists]
+      summary: Get all custom lists
+      responses:
+        "200":
+          description: Lists
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PlaylistList"
+    post:
+      operationId: createList
+      tags: [lists]
+      summary: Create a new list
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ListInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaylistList"
+
+  /lists/summary:
+    get:
+      operationId: getListsSummary
+      tags: [lists]
+      summary: Get lists summary stats
+      responses:
+        "200":
+          description: Summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListsSummary"
+
+  /lists/{id}:
+    get:
+      operationId: getList
+      tags: [lists]
+      summary: Get a specific list with its channels
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaylistListDetail"
+        "404":
+          description: Not found
+    put:
+      operationId: updateList
+      tags: [lists]
+      summary: Update a list
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ListUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaylistList"
+    delete:
+      operationId: deleteList
+      tags: [lists]
+      summary: Delete a list
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteResult"
+
+  /lists/{id}/channels:
+    post:
+      operationId: addChannelsToList
+      tags: [lists]
+      summary: Add channels to a list
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddChannelsInput"
+      responses:
+        "200":
+          description: Channels added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaylistListDetail"
+
+  /lists/{id}/channels/{channelId}:
+    delete:
+      operationId: removeChannelFromList
+      tags: [lists]
+      summary: Remove a channel from a list
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: channelId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteResult"
+
+  /lists/{id}/expiry:
+    post:
+      operationId: setListExpiry
+      tags: [lists]
+      summary: Set or remove expiry for a list
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExpiryInput"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaylistList"
+
+  /channels:
+    get:
+      operationId: getChannels
+      tags: [channels]
+      summary: Get all available channels from source
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: group
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Channels
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChannelsResponse"
+
+  /connections:
+    get:
+      operationId: getConnections
+      tags: [connections]
+      summary: Get streaming connection logs
+      responses:
+        "200":
+          description: Connections
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Connection"
+
+  /vod:
+    get:
+      operationId: getVod
+      tags: [vod]
+      summary: Get all VOD content
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: type
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: VOD items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VodItem"
+    post:
+      operationId: createVodItem
+      tags: [vod]
+      summary: Add a VOD item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VodInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VodItem"
+
+  /vod/{id}:
+    put:
+      operationId: updateVodItem
+      tags: [vod]
+      summary: Update a VOD item
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VodUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VodItem"
+    delete:
+      operationId: deleteVodItem
+      tags: [vod]
+      summary: Delete a VOD item
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteResult"
+
+  /backup:
+    get:
+      operationId: getBackup
+      tags: [backup]
+      summary: Download backup as JSON
+      responses:
+        "200":
+          description: Backup data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupData"
+
+  /restore:
+    post:
+      operationId: restoreBackup
+      tags: [backup]
+      summary: Restore from backup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BackupData"
+      responses:
+        "200":
+          description: Restored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestoreResult"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +491,296 @@ components:
       required:
         - status
 
+    LoginInput:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
+
+    AuthResult:
+      type: object
+      required: [authenticated]
+      properties:
+        authenticated:
+          type: boolean
+
+    StreamStatus:
+      type: object
+      required: [toggle, blocked]
+      properties:
+        toggle:
+          type: string
+          enum: [on, off]
+        expiresAt:
+          type: ["string", "null"]
+        blocked:
+          type: boolean
+
+    ExpiryInput:
+      type: object
+      properties:
+        expiresAt:
+          type: ["string", "null"]
+
+    PlaylistInfo:
+      type: object
+      required: [url, totalChannels]
+      properties:
+        url:
+          type: string
+        totalChannels:
+          type: integer
+
+    PlaylistList:
+      type: object
+      required: [id, name, enabled, createdAt, channelCount]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        enabled:
+          type: boolean
+        expiresAt:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        channelCount:
+          type: integer
+        m3uUrl:
+          type: string
+
+    PlaylistListDetail:
+      type: object
+      required: [id, name, enabled, createdAt, channels]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        enabled:
+          type: boolean
+        expiresAt:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        m3uUrl:
+          type: string
+        channels:
+          type: array
+          items:
+            $ref: "#/components/schemas/Channel"
+
+    ListInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+
+    ListUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        enabled:
+          type: boolean
+
+    ListsSummary:
+      type: object
+      required: [total, active, disabled, totalChannels]
+      properties:
+        total:
+          type: integer
+        active:
+          type: integer
+        disabled:
+          type: integer
+        totalChannels:
+          type: integer
+
+    AddChannelsInput:
+      type: object
+      required: [channelIds]
+      properties:
+        channelIds:
+          type: array
+          items:
+            type: integer
+
+    Channel:
+      type: object
+      required: [id, name, url]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        url:
+          type: string
+        logo:
+          type: ["string", "null"]
+        group:
+          type: ["string", "null"]
+
+    ChannelsResponse:
+      type: object
+      required: [channels, groups, total]
+      properties:
+        channels:
+          type: array
+          items:
+            $ref: "#/components/schemas/Channel"
+        groups:
+          type: array
+          items:
+            type: string
+        total:
+          type: integer
+
+    Connection:
+      type: object
+      required: [id, listId, listName, ip, connectedAt, status]
+      properties:
+        id:
+          type: integer
+        listId:
+          type: ["integer", "null"]
+        listName:
+          type: ["string", "null"]
+        ip:
+          type: string
+        connectedAt:
+          type: string
+        disconnectedAt:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [connected, disconnected, blocked]
+
+    VodItem:
+      type: object
+      required: [id, title, type, enabled, createdAt]
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum: [movie, series]
+        title:
+          type: string
+        year:
+          type: ["integer", "null"]
+        category:
+          type: ["string", "null"]
+        season:
+          type: ["integer", "null"]
+        episode:
+          type: ["integer", "null"]
+        episodeTitle:
+          type: ["string", "null"]
+        posterUrl:
+          type: ["string", "null"]
+        sourceUrl:
+          type: ["string", "null"]
+        videoUrl:
+          type: string
+        description:
+          type: ["string", "null"]
+        enabled:
+          type: boolean
+        createdAt:
+          type: string
+
+    VodInput:
+      type: object
+      required: [title, type, videoUrl]
+      properties:
+        type:
+          type: string
+          enum: [movie, series]
+        title:
+          type: string
+        year:
+          type: ["integer", "null"]
+        category:
+          type: ["string", "null"]
+        season:
+          type: ["integer", "null"]
+        episode:
+          type: ["integer", "null"]
+        episodeTitle:
+          type: ["string", "null"]
+        posterUrl:
+          type: ["string", "null"]
+        sourceUrl:
+          type: ["string", "null"]
+        videoUrl:
+          type: string
+        description:
+          type: ["string", "null"]
+        enabled:
+          type: boolean
+
+    VodUpdate:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [movie, series]
+        title:
+          type: string
+        year:
+          type: ["integer", "null"]
+        category:
+          type: ["string", "null"]
+        season:
+          type: ["integer", "null"]
+        episode:
+          type: ["integer", "null"]
+        episodeTitle:
+          type: ["string", "null"]
+        posterUrl:
+          type: ["string", "null"]
+        sourceUrl:
+          type: ["string", "null"]
+        videoUrl:
+          type: string
+        description:
+          type: ["string", "null"]
+        enabled:
+          type: boolean
+
+    DeleteResult:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+
+    BackupData:
+      type: object
+      required: [lists, channels, vod]
+      properties:
+        lists:
+          type: array
+          items:
+            type: object
+        channels:
+          type: array
+          items:
+            type: object
+        vod:
+          type: array
+          items:
+            type: object
+
+    RestoreResult:
+      type: object
+      required: [success, message]
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
