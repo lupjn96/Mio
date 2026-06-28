@@ -6,7 +6,7 @@ interface ActiveToken {
   lastSeen: number;
 }
 
-const TIMEOUT_MS = 90_000; // 90 seconds of inactivity = disconnected
+const TIMEOUT_MS = 15_000; // 15 seconds of inactivity = disconnected (HLS polls every 5-10s)
 const tokens = new Map<string, ActiveToken>();
 
 function cleanup() {
@@ -48,6 +48,12 @@ export function getTokenListId(token: string): number | null {
 
 export function revokeToken(token: string) {
   tokens.delete(token);
+}
+
+export function revokeListTokens(listId: number) {
+  for (const [token, entry] of tokens.entries()) {
+    if (entry.listId === listId) tokens.delete(token);
+  }
 }
 
 export function getActiveCountAll(): Map<number, number> {

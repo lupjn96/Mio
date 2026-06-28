@@ -3,7 +3,7 @@ import type { Request, Response } from "express";
 import { db } from "@workspace/db";
 import { listsTable, listChannelsTable, channelsTable } from "@workspace/db";
 import { eq, inArray, and, sql } from "drizzle-orm";
-import { getActiveCountAll } from "../lib/connectionTracker";
+import { getActiveCountAll, revokeListTokens } from "../lib/connectionTracker";
 
 const router = Router();
 
@@ -119,6 +119,7 @@ router.put("/lists/:id", async (req: Request, res: Response) => {
     if (maxConnections !== undefined) updates.maxConnections = maxConnections === 0 ? null : maxConnections;
     const [list] = await db.update(listsTable).set(updates).where(eq(listsTable.id, id)).returning();
     if (!list) return res.status(404).json({ error: "Lista non trovata" });
+    if (updates.enabled === false) revokeListTokens(id);
     const [countRow] = await db
       .select({ count: sql<number>`count(*)::int` })
       .from(listChannelsTable)

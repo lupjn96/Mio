@@ -45,7 +45,7 @@ export default function Dashboard() {
   const { data: summary } = useGetListsSummary();
   const { data: connections } = useGetConnections({ query: { refetchInterval: 5000 } });
   const { data: lists, dataUpdatedAt } = useGetLists({
-    query: { refetchInterval: 10_000, queryKey: getGetListsQueryKey() },
+    query: { refetchInterval: 2_000, queryKey: getGetListsQueryKey() },
   });
 
   const toggleMutation = useToggleStreams({
