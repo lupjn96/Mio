@@ -9,4 +9,6 @@
 export interface ListUpdate {
   name?: string;
   enabled?: boolean;
+  /** @nullable */
+  maxConnections?: number | null;
 }

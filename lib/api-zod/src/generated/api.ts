@@ -95,6 +95,8 @@ export const GetListsResponseItem = zod.object({
   "name": zod.string(),
   "enabled": zod.boolean(),
   "expiresAt": zod.string().nullish(),
+  "maxConnections": zod.number().nullish(),
+  "activeConnections": zod.number().optional(),
   "createdAt": zod.string(),
   "channelCount": zod.number(),
   "m3uUrl": zod.string().optional()
@@ -114,6 +116,8 @@ export const CreateListResponse = zod.object({
   "name": zod.string(),
   "enabled": zod.boolean(),
   "expiresAt": zod.string().nullish(),
+  "maxConnections": zod.number().nullish(),
+  "activeConnections": zod.number().optional(),
   "createdAt": zod.string(),
   "channelCount": zod.number(),
   "m3uUrl": zod.string().optional()
@@ -143,6 +147,7 @@ export const GetListResponse = zod.object({
   "name": zod.string(),
   "enabled": zod.boolean(),
   "expiresAt": zod.string().nullish(),
+  "maxConnections": zod.number().nullish(),
   "createdAt": zod.string(),
   "m3uUrl": zod.string().optional(),
   "channels": zod.array(zod.object({
@@ -164,7 +169,8 @@ export const UpdateListParams = zod.object({
 
 export const UpdateListBody = zod.object({
   "name": zod.string().optional(),
-  "enabled": zod.boolean().optional()
+  "enabled": zod.boolean().optional(),
+  "maxConnections": zod.number().nullish()
 })
 
 export const UpdateListResponse = zod.object({
@@ -172,6 +178,8 @@ export const UpdateListResponse = zod.object({
   "name": zod.string(),
   "enabled": zod.boolean(),
   "expiresAt": zod.string().nullish(),
+  "maxConnections": zod.number().nullish(),
+  "activeConnections": zod.number().optional(),
   "createdAt": zod.string(),
   "channelCount": zod.number(),
   "m3uUrl": zod.string().optional()
@@ -206,6 +214,7 @@ export const AddChannelsToListResponse = zod.object({
   "name": zod.string(),
   "enabled": zod.boolean(),
   "expiresAt": zod.string().nullish(),
+  "maxConnections": zod.number().nullish(),
   "createdAt": zod.string(),
   "m3uUrl": zod.string().optional(),
   "channels": zod.array(zod.object({
@@ -247,6 +256,8 @@ export const SetListExpiryResponse = zod.object({
   "name": zod.string(),
   "enabled": zod.boolean(),
   "expiresAt": zod.string().nullish(),
+  "maxConnections": zod.number().nullish(),
+  "activeConnections": zod.number().optional(),
   "createdAt": zod.string(),
   "channelCount": zod.number(),
   "m3uUrl": zod.string().optional()
@@ -279,9 +290,9 @@ export const GetChannelsResponse = zod.object({
  */
 export const GetConnectionsResponseItem = zod.object({
   "id": zod.number(),
-  "listId": zod.number().nullable(),
-  "listName": zod.string().nullable(),
-  "ip": zod.string(),
+  "listId": zod.number().nullish(),
+  "listName": zod.string().nullish(),
+  "ip": zod.string().optional(),
   "connectedAt": zod.string(),
   "disconnectedAt": zod.string().nullish(),
   "status": zod.enum(['connected', 'disconnected', 'blocked'])

@@ -48,6 +48,9 @@ export interface PlaylistList {
   enabled: boolean;
   /** @nullable */
   expiresAt?: string | null;
+  /** @nullable */
+  maxConnections?: number | null;
+  activeConnections?: number;
   createdAt: string;
   channelCount: number;
   m3uUrl?: string;
@@ -69,6 +72,8 @@ export interface PlaylistListDetail {
   enabled: boolean;
   /** @nullable */
   expiresAt?: string | null;
+  /** @nullable */
+  maxConnections?: number | null;
   createdAt: string;
   m3uUrl?: string;
   channels: Channel[];
@@ -81,6 +86,8 @@ export interface ListInput {
 export interface ListUpdate {
   name?: string;
   enabled?: boolean;
+  /** @nullable */
+  maxConnections?: number | null;
 }
 
 export interface ListsSummary {
@@ -112,10 +119,10 @@ export const ConnectionStatus = {
 export interface Connection {
   id: number;
   /** @nullable */
-  listId: number | null;
+  listId?: number | null;
   /** @nullable */
-  listName: string | null;
-  ip: string;
+  listName?: string | null;
+  ip?: string;
   connectedAt: string;
   /** @nullable */
   disconnectedAt?: string | null;

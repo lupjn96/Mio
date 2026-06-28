@@ -10,10 +10,10 @@ import type { ConnectionStatus } from './connectionStatus';
 export interface Connection {
   id: number;
   /** @nullable */
-  listId: number | null;
+  listId?: number | null;
   /** @nullable */
-  listName: string | null;
-  ip: string;
+  listName?: string | null;
+  ip?: string;
   connectedAt: string;
   /** @nullable */
   disconnectedAt?: string | null;

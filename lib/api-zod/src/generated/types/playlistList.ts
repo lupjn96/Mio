@@ -12,6 +12,9 @@ export interface PlaylistList {
   enabled: boolean;
   /** @nullable */
   expiresAt?: string | null;
+  /** @nullable */
+  maxConnections?: number | null;
+  activeConnections?: number;
   createdAt: string;
   channelCount: number;
   m3uUrl?: string;

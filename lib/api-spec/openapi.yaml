@@ -567,6 +567,10 @@ components:
           type: boolean
         expiresAt:
           type: ["string", "null"]
+        maxConnections:
+          type: ["integer", "null"]
+        activeConnections:
+          type: integer
         createdAt:
           type: string
         channelCount:
@@ -586,6 +590,8 @@ components:
           type: boolean
         expiresAt:
           type: ["string", "null"]
+        maxConnections:
+          type: ["integer", "null"]
         createdAt:
           type: string
         m3uUrl:
@@ -609,6 +615,8 @@ components:
           type: string
         enabled:
           type: boolean
+        maxConnections:
+          type: ["integer", "null"]
 
     ListsSummary:
       type: object
@@ -664,7 +672,7 @@ components:
 
     Connection:
       type: object
-      required: [id, listId, listName, ip, connectedAt, status]
+      required: [id, connectedAt, status]
       properties:
         id:
           type: integer
