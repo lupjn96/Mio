@@ -10,6 +10,10 @@ import { registerToken, getActiveCount } from "../lib/connectionTracker";
 const router = Router();
 
 function getBaseUrl(req: Request): string {
+  // Use Replit's public domain if available (most reliable in Replit env)
+  if (process.env.REPLIT_DEV_DOMAIN) {
+    return `https://${process.env.REPLIT_DEV_DOMAIN}`;
+  }
   const host = req.get("x-forwarded-host") ?? req.get("host") ?? "localhost";
   const proto = req.get("x-forwarded-proto") ?? req.protocol ?? "http";
   return `${proto}://${host}`;

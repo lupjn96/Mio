@@ -3,32 +3,31 @@ import { randomUUID } from "crypto";
 interface ActiveToken {
   listId: number;
   token: string;
-  lastSeen: number;
+  createdAt: number;
+  lastSeen: number;      // any proxy request
+  lastSegment: number;   // last /proxy/seg request (= actually watching)
 }
 
-const TIMEOUT_MS = 15_000; // 15 seconds of inactivity = disconnected (HLS polls every 5-10s)
+// Token lifetime: 4 hours of total inactivity (covers full IPTV session)
+const TOKEN_TIMEOUT_MS = 4 * 60 * 60 * 1000;
+
+// "Currently streaming" window: segment fetched in last 30s
+const STREAMING_WINDOW_MS = 30_000;
+
 const tokens = new Map<string, ActiveToken>();
 
 function cleanup() {
   const now = Date.now();
   for (const [t, entry] of tokens.entries()) {
-    if (now - entry.lastSeen > TIMEOUT_MS) tokens.delete(t);
+    if (now - entry.lastSeen > TOKEN_TIMEOUT_MS) tokens.delete(t);
   }
-}
-
-export function getActiveCount(listId: number): number {
-  cleanup();
-  let count = 0;
-  for (const entry of tokens.values()) {
-    if (entry.listId === listId) count++;
-  }
-  return count;
 }
 
 export function registerToken(listId: number): string {
   cleanup();
   const token = randomUUID();
-  tokens.set(token, { listId, token, lastSeen: Date.now() });
+  const now = Date.now();
+  tokens.set(token, { listId, token, createdAt: now, lastSeen: now, lastSegment: 0 });
   return token;
 }
 
@@ -36,6 +35,15 @@ export function touchToken(token: string): boolean {
   const entry = tokens.get(token);
   if (!entry) return false;
   entry.lastSeen = Date.now();
+  return true;
+}
+
+export function touchSegment(token: string): boolean {
+  const entry = tokens.get(token);
+  if (!entry) return false;
+  const now = Date.now();
+  entry.lastSeen = now;
+  entry.lastSegment = now;
   return true;
 }
 
@@ -56,11 +64,35 @@ export function revokeListTokens(listId: number) {
   }
 }
 
+// Count tokens that are currently streaming (segment in last 30s)
+export function getActiveCount(listId: number): number {
+  cleanup();
+  const now = Date.now();
+  let count = 0;
+  for (const entry of tokens.values()) {
+    if (entry.listId === listId && (now - entry.lastSegment) < STREAMING_WINDOW_MS) count++;
+  }
+  return count;
+}
+
 export function getActiveCountAll(): Map<number, number> {
   cleanup();
+  const now = Date.now();
   const counts = new Map<number, number>();
   for (const entry of tokens.values()) {
-    counts.set(entry.listId, (counts.get(entry.listId) ?? 0) + 1);
+    if ((now - entry.lastSegment) < STREAMING_WINDOW_MS) {
+      counts.set(entry.listId, (counts.get(entry.listId) ?? 0) + 1);
+    }
   }
   return counts;
+}
+
+// Count total tokens (has loaded M3U, may or may not be watching)
+export function getTokenCount(listId: number): number {
+  cleanup();
+  let count = 0;
+  for (const entry of tokens.values()) {
+    if (entry.listId === listId) count++;
+  }
+  return count;
 }
